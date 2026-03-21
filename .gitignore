@@ -1,0 +1,9 @@
+# derived data
+analytics.json
+
+#rendered dashboard
+dashboard.html
+
+# python bytecode
+__pycache__/
+*.pyc

@@ -16,26 +16,37 @@ def get_all_keys():
         "Authorization": f"Bearer {CF_API_TOKEN}"
     }
 
-    response = requests.get(url, headers=headers)
     #You use the requests library to send HTTP requests. This is a standard way to make requests in Python.
+    # Cloudflare returns at most 1000 keys per request, so follow the cursor until there are no more pages.
+    keys = []
+    params = {}
+    while True:
+        response = requests.get(url, headers=headers, params=params)
+        response.raise_for_status()
+        data = response.json()
+        keys.extend(key["name"] for key in data["result"])
 
-    data = response.json()
-   
-    return [key["name"] for key in data["result"]]
+        cursor = data["result_info"].get("cursor")
+        if not cursor:
+            return keys
+        params = {"cursor": cursor}
 
 
-def get_value(key):
-    url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/storage/kv/namespaces/{CF_NAMESPACE_ID}/values/{key}"
+def get_values(keys):
+    url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/storage/kv/namespaces/{CF_NAMESPACE_ID}/bulk/get"
 
     headers = {
         "Authorization": f"Bearer {CF_API_TOKEN}"
     }
 
-    response = requests.get(url, headers=headers)
+    values = {}
+    # Cloudflare allows at most 100 keys per bulk request
+    for i in range(0, len(keys), 100):
+        response = requests.post(url, headers=headers, json={"keys": keys[i:i + 100]})
+        response.raise_for_status()
+        values.update(response.json()["result"]["values"])
 
-    data = response.text
-   
-    return data
+    return values
 
 
 # if __name__ == "__main__":
@@ -51,12 +62,13 @@ def get_value(key):
 
 if __name__ == "__main__":
     keys = get_all_keys()
+    values = get_values([k for k in keys if k.startswith(("pv_daily", "pv_country", "pv_device"))])
     pageview_data = []
     daily_keys = [k for k in keys if k.startswith("pv_daily")]
     daily_data = []
     for key in daily_keys:
       parts = key.split("||")
-      value = get_value(key)
+      value = values[key]
       daily_data.append({
           "dimension":parts[0],
           "page": parts[1],
@@ -67,7 +79,7 @@ if __name__ == "__main__":
     country_data = []
     for key in country_keys:
       parts = key.split("||")
-      value = get_value(key)
+      value = values[key]
       country_data.append({
           "dimension":parts[0],
           "country": parts[2],
@@ -79,7 +91,7 @@ if __name__ == "__main__":
     device_data = []
     for key in device_keys:
       parts = key.split("||")
-      value = get_value(key)
+      value = values[key]
       device_data.append({
           "dimension":parts[0],
           "device": parts[2],

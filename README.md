@@ -19,7 +19,7 @@ This script fetches analytics data stored in a Cloudflare Workers KV namespace a
 
 1. **Install dependencies:**
    ```sh
-   pip install requests
+   python3 -m pip install requests
    ```
 
 2. **Set environment variables:**
@@ -37,8 +37,15 @@ This script fetches analytics data stored in a Cloudflare Workers KV namespace a
 
 3. **Run the script:**
    ```sh
-   python KV_analytics
+   python3 KV_analytics.py
    ```
+   If you get `No module named 'requests'`, `python3` is pointing at a Python without it. On this Mac, use `/usr/local/bin/python3 KV_analytics.py`.
+
+4. **View the dashboard:**
+   ```sh
+   python3 -m http.server 8000 --bind 127.0.0.1
+   ```
+   Then open <http://localhost:8000/dashboard.html>. Press Ctrl+C to stop the server.
 
 ## Output
 
